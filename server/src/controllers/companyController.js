@@ -5,7 +5,12 @@ import {
   verifyCompanySmtp,
 } from "../utils/companyEmailServices.js";
 
-const ALLOWED_COMPANY_STATUS = ["active", "inactive", "suspended"];
+const ALLOWED_COMPANY_STATUS = [
+  "active",
+  "inactive",
+  "suspended",
+  "admin_not_assigned",
+];
 const ALLOWED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED"];
 const ALLOWED_FISCAL_MONTHS = [
   "January",
@@ -324,7 +329,7 @@ export const createCompany = async (req, res) => {
 
     const validationError = validateCompanyPayload({
       ...req.body,
-      status: "inactive",
+      status: "admin_not_assigned",
     });
 
     if (validationError) {
@@ -430,34 +435,34 @@ export const createCompany = async (req, res) => {
 
     const [companyResult] = await connection.query(
       `
-      INSERT INTO tbl_companies
-      (
-        name,
-        gst_number,
-        address,
-        currency,
-        email,
-        phone,
-        pan_number,
-        website,
-        state,
-        city,
-        country,
-        zip_code,
-        status,
-        kyc_status,
-        kyc_attempts,
-        last_activity_at
-      )
-      VALUES
-      (
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        'inactive',
-        'pending',
-        0,
-        NOW()
-      )
-      `,
+  INSERT INTO tbl_companies
+  (
+    name,
+    gst_number,
+    address,
+    currency,
+    email,
+    phone,
+    pan_number,
+    website,
+    state,
+    city,
+    country,
+    zip_code,
+    status,
+    kyc_status,
+    kyc_attempts,
+    last_activity_at
+  )
+  VALUES
+  (
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    'admin_not_assigned',
+    'pending',
+    0,
+    NOW()
+  )
+  `,
       [
         normalizedName,
         normalizedGST,
@@ -913,7 +918,7 @@ export const updateCompany = async (req, res) => {
     await connection.beginTransaction();
     transactionStarted = true;
 
-    const [result] = await db.query(
+    const [result] = await connection.query(
       `
       UPDATE tbl_companies
       SET

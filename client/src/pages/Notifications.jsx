@@ -301,7 +301,7 @@ function NotificationsTable({ notifications, loading, onMarkRead }) {
                     data-label="User"
                     className="p-4 align-middle whitespace-nowrap"
                   >
-                    <p className="font-semibold text-slate-700 dark:text-slate-200">
+                    <p className="font-medium text-slate-700 dark:text-slate-200">
                       {item.user_name || "-"}
                     </p>
                     <p className="mt-0.5 text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -328,12 +328,12 @@ function NotificationsTable({ notifications, loading, onMarkRead }) {
                       <button
                         type="button"
                         onClick={() => onMarkRead(item.id)}
-                        className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
+                        className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
                       >
                         Mark Read
                       </button>
                     ) : (
-                      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
                         Completed
                       </span>
                     )}
@@ -507,7 +507,7 @@ function TypeBadge({ type }) {
   };
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold capitalize shadow-sm ${
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium capitalize shadow-sm ${
         styles[value] || styles.alert
       }`}
     >
@@ -519,7 +519,7 @@ function ReadBadge({ isRead }) {
   const read = Number(isRead) === 1;
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold shadow-sm ${
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium shadow-sm ${
         read
           ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"

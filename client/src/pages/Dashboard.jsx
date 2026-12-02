@@ -1782,7 +1782,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
         styles[String(status || "").toLowerCase()] ||
         "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
       }`}

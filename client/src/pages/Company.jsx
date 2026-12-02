@@ -79,13 +79,13 @@ const STATUS_TABS = [
   { value: "all", label: "All Companies" },
   { value: "active", label: "Active" },
   { value: "inactive", label: "Inactive" },
+  { value: "admin_not_assigned", label: "Admin Not Assigned" },
 ];
 
 const TABLE_HEADINGS = [
   "Company",
   "GST / PAN",
   "Contact",
-  "Location",
   "Status",
   "Actions",
 ];
@@ -129,6 +129,8 @@ const STATUS_BADGE_STYLES = {
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300",
   inactive:
     "border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300",
+  admin_not_assigned:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300",
 };
 
 // Styles for the ".input" class used by every text box on this page
@@ -241,7 +243,9 @@ function validateCompany(formData) {
   }
 
   // The fields below are optional, so we only check them if something is typed
-  if (data.email && !REGEX.email.test(data.email)) {
+  if (!data.email) {
+    errors.email = "Company email is required";
+  } else if (!REGEX.email.test(data.email)) {
     errors.email = "Enter a valid email address";
   }
 
@@ -997,12 +1001,6 @@ function CompanyRow({ company, onView, onEdit, onDelete }) {
         <p>{company.phone || "-"}</p>
       </td>
 
-      {/* Location */}
-      <td className={TABLE_CELL_TEXT}>
-        <p>{company.state || "-"}</p>
-        <p>{company.country || "-"}</p>
-      </td>
-
       {/* Status */}
       <td className={TABLE_CELL}>
         <StatusBadge status={company.status} />
@@ -1029,7 +1027,7 @@ function CompanyRow({ company, onView, onEdit, onDelete }) {
             type="button"
             onClick={() => onDelete(company)}
             aria-label={`Set company ${isInactive ? "Active" : "Inactive"}`}
-            className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition ${
+            className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-md font-medium transition ${
               isInactive
                 ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
                 : "bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300"
@@ -1388,6 +1386,7 @@ function CompanyForm({
           label="Email"
           icon={<Mail size={16} />}
           type="email"
+          required
           {...fieldProps("email")}
         />
 
@@ -1438,7 +1437,7 @@ function CompanyForm({
         />
 
         {/* Only super admin can change the status */}
-        {!isCompanyAdmin && (
+        {!isCompanyAdmin && isEditing && (
           <Field label="Status">
             <CustomSelect
               value={formData.status}
@@ -1596,11 +1595,16 @@ function StatusBadge({ status }) {
   const value = String(status || "inactive").toLowerCase();
   const style = STATUS_BADGE_STYLES[value] || STATUS_BADGE_STYLES.inactive;
 
+  const label =
+    value === "admin_not_assigned"
+      ? "Admin Not Assigned"
+      : value.charAt(0).toUpperCase() + value.slice(1);
+
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold capitalize shadow-sm ${style}`}
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-md font-medium shadow-sm ${style}`}
     >
-      {value}
+      {label}
     </span>
   );
 }

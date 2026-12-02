@@ -45,19 +45,23 @@ function Admins() {
     password: "",
     company_id: "",
   };
+
   const initialCompanyForm = {
     name: "",
-    email: "",
-    phone: "",
     gst_number: "",
     pan_number: "",
     currency: "INR",
-    address: "",
+    email: "",
+    phone: "",
+    website: "",
+    city: "",
     state: "",
     country: "India",
     zip_code: "",
-    status: "active",
+    hq_branch_code: "",
+    address: "",
   };
+
   const [formData, setFormData] = useState(initialForm);
   const [companyForm, setCompanyForm] = useState(initialCompanyForm);
   const stats = useMemo(() => {
@@ -155,6 +159,17 @@ function Admins() {
       toast.error("Company name is required");
       return;
     }
+
+    if (!companyForm.email.trim()) {
+      toast.error("Company email is required");
+      return;
+    }
+
+    if (!companyForm.hq_branch_code.trim()) {
+      toast.error("Head Office Code is required");
+      return;
+    }
+
     try {
       setCompanyLoading(true);
       const payload = {
@@ -503,7 +518,7 @@ function AdminsTable({ admins, onView, onEdit, onToggleStatus }) {
 
         <thead className="bg-blue-50 dark:bg-blue-950/40">
           <tr>
-            {["Admin", "Email", "Company", "Status", "Actions"].map((head) => (
+            {["Admin Name", "Admin Email", "Company Name", "Status", "Actions"].map((head) => (
               <th
                 key={head}
                 className="px-3 py-4 text-left text-sm font-semibold text-blue-800 dark:text-blue-200 first:pl-5 last:pr-5"
@@ -568,7 +583,7 @@ function AdminsTable({ admins, onView, onEdit, onToggleStatus }) {
                     <button
                       type="button"
                       onClick={() => onToggleStatus(admin)}
-                      className={`inline-flex max-w-full items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-sm font-semibold ${
+                      className={`inline-flex max-w-full items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-sm font-medium ${
                         isInactive
                           ? "bg-green-50 text-green-700 hover:bg-green-100"
                           : "bg-red-50 text-red-700 hover:bg-red-100"
@@ -722,6 +737,7 @@ function AdminForm({
     </form>
   );
 }
+
 function CompanyQuickModal({
   companyForm,
   loading,
@@ -731,33 +747,43 @@ function CompanyQuickModal({
 }) {
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-              <Building2 size={22} />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+              <Building2 size={24} />
             </div>
+
             <div>
               <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
                 Add New Company
               </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Create a new company. It will automatically become available for
-                admin assignment.
+                Fill company information before assigning an admin.
               </p>
             </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 shadow-sm transition-all duration-200 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+            aria-label="Close modal"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             <X size={20} />
           </button>
         </div>
-        <div className="overflow-auto p-4">
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <InputWrapper label="Company Name" icon={<Building2 size={16} />}>
+            <InputWrapper
+              label={
+                <>
+                  Company Name <span className="text-red-500">*</span>
+                </>
+              }
+              icon={<Building2 size={16} />}
+            >
               <input
                 name="name"
                 value={companyForm.name}
@@ -765,23 +791,7 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
-            <InputWrapper label="Email" icon={<Mail size={16} />}>
-              <input
-                type="email"
-                name="email"
-                value={companyForm.email}
-                onChange={onChange}
-                className="admin-input"
-              />
-            </InputWrapper>
-            <InputWrapper label="Phone" icon={<Phone size={16} />}>
-              <input
-                name="phone"
-                value={companyForm.phone}
-                onChange={onChange}
-                className="admin-input"
-              />
-            </InputWrapper>
+
             <InputWrapper label="GST Number" icon={<BadgePercent size={16} />}>
               <input
                 name="gst_number"
@@ -790,6 +800,7 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
+
             <InputWrapper label="PAN Number" icon={<BadgePercent size={16} />}>
               <input
                 name="pan_number"
@@ -798,6 +809,7 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
+
             <InputWrapper label="Currency" icon={<Wallet size={16} />}>
               <CustomDropdown
                 value={companyForm.currency}
@@ -810,6 +822,51 @@ function CompanyQuickModal({
                 ]}
               />
             </InputWrapper>
+
+            <InputWrapper
+              label={
+                <>
+                  Email <span className="text-red-500">*</span>
+                </>
+              }
+              icon={<Mail size={16} />}
+            >
+              <input
+                type="email"
+                name="email"
+                value={companyForm.email}
+                onChange={onChange}
+                className="admin-input"
+              />
+            </InputWrapper>
+
+            <InputWrapper label="Phone" icon={<Phone size={16} />}>
+              <input
+                name="phone"
+                value={companyForm.phone}
+                onChange={onChange}
+                className="admin-input"
+              />
+            </InputWrapper>
+
+            <InputWrapper label="Website" icon={<Building2 size={16} />}>
+              <input
+                name="website"
+                value={companyForm.website}
+                onChange={onChange}
+                className="admin-input"
+              />
+            </InputWrapper>
+
+            <InputWrapper label="City" icon={<MapPin size={16} />}>
+              <input
+                name="city"
+                value={companyForm.city}
+                onChange={onChange}
+                className="admin-input"
+              />
+            </InputWrapper>
+
             <InputWrapper label="State" icon={<MapPin size={16} />}>
               <input
                 name="state"
@@ -818,6 +875,7 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
+
             <InputWrapper label="Country" icon={<MapPin size={16} />}>
               <input
                 name="country"
@@ -826,6 +884,7 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
+
             <InputWrapper label="Zip Code" icon={<MapPin size={16} />}>
               <input
                 name="zip_code"
@@ -834,57 +893,72 @@ function CompanyQuickModal({
                 className="admin-input"
               />
             </InputWrapper>
-            <InputWrapper label="Status" icon={<CheckCircle2 size={16} />}>
-              <CustomDropdown
-                value={companyForm.status}
-                onChange={(value) =>
-                  onChange({ target: { name: "status", value } })
+
+            <InputWrapper
+              label={
+                <>
+                  Head Office Code <span className="text-red-500">*</span>
+                </>
+              }
+              icon={<Building2 size={16} />}
+            >
+              <input
+                name="hq_branch_code"
+                value={companyForm.hq_branch_code}
+                onChange={(event) =>
+                  onChange({
+                    target: {
+                      name: "hq_branch_code",
+                      value: event.target.value.toUpperCase(),
+                    },
+                  })
                 }
-                options={[
-                  { value: "active", label: "Active" },
-                  { value: "inactive", label: "Inactive" },
-                ]}
+                placeholder="HQ001"
+                maxLength={20}
+                className="admin-input uppercase"
               />
             </InputWrapper>
-            <div className="md:col-span-2">
-              <label className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                <MapPin size={16} />
-                Address
-              </label>
-              <textarea
-                name="address"
-                value={companyForm.address}
-                onChange={onChange}
-                rows="3"
-                className="admin-input"
-              />
+
+            <div className="md:col-span-2 xl:col-span-4">
+              <InputWrapper label="Address" icon={<MapPin size={16} />}>
+                <textarea
+                  name="address"
+                  value={companyForm.address}
+                  onChange={onChange}
+                  rows={3}
+                  className="admin-input"
+                />
+              </InputWrapper>
             </div>
           </div>
-          <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-200 dark:border-slate-700 pt-4 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-            >
-              <X size={16} />
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={loading}
-              className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              <Plus size={17} />
-              {loading ? "Saving..." : "Save Company"}
-            </button>
-          </div>
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <X size={16} />
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={loading}
+            className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+          >
+            <Plus size={17} />
+            {loading ? "Saving..." : "Save Company"}
+          </button>
         </div>
       </div>
     </div>,
     document.body,
   );
 }
+
 function AdminViewModal({ admin, onClose }) {
   return createPortal(
     <div className="fixed inset-0 z-[60000] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm">
@@ -1085,13 +1159,25 @@ function CompanySelect({ companies, value, onChange }) {
   const selectedCompany = companies.find(
     (company) => String(company.id) === String(value),
   );
+
   const filteredCompanies = companies.filter((company) => {
+    const status = String(company.status || "")
+      .trim()
+      .toLowerCase();
+
+    // Only show companies available for admin assignment.
+    if (status !== "active" && status !== "admin_not_assigned") {
+      return false;
+    }
+
     const searchableText =
       `${company.name || ""} ${company.company_name || ""} ${
         company.email || ""
       }`.toLowerCase();
+
     return searchableText.includes(companySearch.trim().toLowerCase());
   });
+
   const updateDropdownPosition = () => {
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
@@ -1265,7 +1351,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold capitalize shadow-sm ${
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium capitalize shadow-sm ${
         styles[value] || styles.active
       }`}
     >

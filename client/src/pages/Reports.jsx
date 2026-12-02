@@ -1172,11 +1172,13 @@ function InvoiceModal({ invoice, onClose }) {
     </BaseModal>
   );
 }
+
+
 function InvoiceTable({ invoices, onView }) {
   const list = getList(invoices);
   return (
     <div className="min-w-0 w-full">
-      <table className="report-fit-table w-full table-fixed text-left text-sm">
+      <table className="report-fit-table w-full text-left text-sm">
         <thead className="bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
           <tr>
             {[
@@ -1188,15 +1190,13 @@ function InvoiceTable({ invoices, onView }) {
               "Date",
               "Action",
             ].map((head) => (
-              <th
-                key={head}
-                className="px-3 py-3 text-left text-sm font-medium break-words"
-              >
+              <th key={head} className="px-5 py-4 text-left text-sm font-bold">
                 {head}
               </th>
             ))}
           </tr>
         </thead>
+
         <tbody>
           {list.map((invoice) => (
             <tr
@@ -1205,50 +1205,44 @@ function InvoiceTable({ invoices, onView }) {
             >
               <td
                 data-label="Invoice"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-semibold text-slate-900 dark:text-white"
+                className="px-5 py-4 align-top font-medium text-slate-900 dark:text-white"
               >
                 {invoice.invoice_number || "-"}
               </td>
               <td
                 data-label="Branch"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+                className="px-5 py-4 align-top text-slate-600 dark:text-slate-300"
               >
                 {invoice.branch_name || "Main Company"}
               </td>
               <td
                 data-label="Customer"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+                className="px-5 py-4 align-top text-slate-600 dark:text-slate-300"
               >
                 {invoice.customer_name || "-"}
               </td>
               <td
                 data-label="Amount"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-semibold text-slate-900 dark:text-white"
+                className="px-5 py-4 align-top font-medium text-slate-900 dark:text-white"
               >
                 {formatAmount(invoice.total_amount)}
               </td>
-              <td
-                data-label="Status"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere]"
-              >
+              <td data-label="Status" className="px-5 py-4 align-top">
                 <StatusBadge
                   status={invoice.status || invoice.invoice_status}
                 />
               </td>
               <td
                 data-label="Date"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300"
+                className="px-5 py-4 align-top text-slate-600 dark:text-slate-300"
               >
                 {formatDate(invoice.invoice_date)}
               </td>
-              <td
-                data-label="Action"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere]"
-              >
+              <td data-label="Action" className="px-5 py-4 align-top">
                 <button
                   type="button"
                   onClick={() => onView(invoice)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
                 >
                   <Eye size={14} />
                   View
@@ -1256,6 +1250,7 @@ function InvoiceTable({ invoices, onView }) {
               </td>
             </tr>
           ))}
+
           {list.length === 0 && (
             <tr>
               <td colSpan="7" className="p-8">
@@ -1268,6 +1263,8 @@ function InvoiceTable({ invoices, onView }) {
     </div>
   );
 }
+
+
 function PaymentTable({ payments }) {
   const list = getList(payments);
   return (
@@ -1278,7 +1275,7 @@ function PaymentTable({ payments }) {
             {["Invoice", "Branch", "Customer", "Amount"].map((head) => (
               <th
                 key={head}
-                className="px-3 py-3 text-left text-sm font-medium break-words"
+                className="px-3 py-3 text-left text-sm font-bold break-words"
               >
                 {head}
               </th>
@@ -1293,7 +1290,7 @@ function PaymentTable({ payments }) {
             >
               <td
                 data-label="Invoice"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-semibold text-slate-900 dark:text-white"
+                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-medium text-slate-900 dark:text-white"
               >
                 {payment.invoice_number || "-"}
               </td>
@@ -1311,7 +1308,7 @@ function PaymentTable({ payments }) {
               </td>
               <td
                 data-label="Amount"
-                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-semibold text-emerald-600"
+                className="px-3 py-3 align-top [overflow-wrap:anywhere] font-medium text-emerald-600"
               >
                 {formatAmount(payment.amount)}
               </td>
@@ -1381,7 +1378,7 @@ function ResponsiveTable({ heads, rows, emptyText }) {
             {heads.map((head) => (
               <th
                 key={head}
-                className="px-3 py-3 text-left text-sm font-medium break-words"
+                className="px-3 py-3 text-left text-sm font-bold break-words"
               >
                 {head}
               </th>
@@ -1400,7 +1397,7 @@ function ResponsiveTable({ heads, rows, emptyText }) {
                   data-label={heads[cellIndex]}
                   className={`p-3 align-top [overflow-wrap:anywhere] ${
                     cellIndex === 0
-                      ? "font-semibold text-slate-900 dark:text-white"
+                      ? "font-medium text-slate-900 dark:text-white"
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -1421,6 +1418,8 @@ function ResponsiveTable({ heads, rows, emptyText }) {
     </div>
   );
 }
+
+
 function Pagination({ page, totalPages, totalRecords, onPageChange }) {
   return (
     <div className="flex flex-col gap-3 border-t border-slate-200 dark:border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1540,7 +1539,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold capitalize ${
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium capitalize ${
         styles[value] || styles.draft
       }`}
     >

@@ -3,7 +3,10 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { createAuditLog } from "../utils/auditLogger.js";
 import { updateCompanyActivity } from "../utils/companyActivity.js";
-import { notifyCompanyAdmins } from "../utils/notificationLoggers.js";
+import {
+  notifyCompanyAdmins,
+  notifySuperAdmins,
+} from "../utils/notificationLoggers.js";
 import crypto from "crypto";
 import transporter from "../utils/emailService.js";
 import { passwordResetTemplate } from "../utils/emailTemplates.js";
@@ -178,33 +181,35 @@ export const login = async (req, res) => {
 
     const [users] = await db.query(
       `
-      SELECT
-        u.*,
-        b.branch_name,
-        b.branch_code,
-        c.status AS company_status,
-        c.kyc_status,
-        c.kyc_attempts,
-        c.role_permissions,
+  SELECT
+    u.*,
+    b.branch_name,
+    b.branch_code,
+    c.status AS company_status,
+    c.kyc_status,
+    c.kyc_attempts,
+    c.role_permissions,
 
-        (
-          SELECT company_admin.status
-          FROM tbl_users company_admin
-          WHERE company_admin.company_id = u.company_id
-            AND company_admin.role = 'company_admin'
-          ORDER BY company_admin.id ASC
-          LIMIT 1
-        ) AS company_admin_status
+    EXISTS (
+      SELECT 1
+      FROM tbl_users company_admin
+      WHERE company_admin.company_id = u.company_id
+        AND company_admin.role = 'company_admin'
+        AND company_admin.status = 'active'
+    ) AS has_active_company_admin
 
-      FROM tbl_users u
-      LEFT JOIN tbl_company_branches b
-        ON u.branch_id = b.id
-        AND b.company_id = u.company_id
-      LEFT JOIN tbl_companies c
-        ON c.id = u.company_id
-      WHERE LOWER(u.email) = ?
-      LIMIT 1
-      `,
+  FROM tbl_users u
+
+  LEFT JOIN tbl_company_branches b
+    ON u.branch_id = b.id
+    AND b.company_id = u.company_id
+
+  LEFT JOIN tbl_companies c
+    ON c.id = u.company_id
+
+  WHERE LOWER(u.email) = ?
+  LIMIT 1
+  `,
       [userEmail],
     );
 
@@ -260,15 +265,39 @@ export const login = async (req, res) => {
 
       const failedAttempts = Number(attemptRows[0]?.failed_login_attempts || 0);
 
-      if (failedAttempts >= 4) {
-        await sendCompanySecurityNotification({
-          company_id: user.company_id,
-          exclude_user_id: user.id,
-          type: "security",
-          severity: "high",
-          title: "Multiple Failed Logins",
-          message: `${user.email} had multiple failed login attempts.`,
-        });
+      // Send the alert only when the failed-login limit is reached.
+      if (failedAttempts === 4) {
+        try {
+          await sendCompanySecurityNotification({
+            company_id: user.company_id,
+            exclude_user_id: user.id,
+            type: "security",
+            severity: "high",
+            title: "Multiple Failed Logins",
+            message: `${user.email} had multiple failed login attempts.`,
+          });
+        } catch (notificationError) {
+          console.error(
+            "COMPANY LOGIN SECURITY NOTIFICATION ERROR:",
+            notificationError.message,
+          );
+        }
+
+        try {
+          await notifySuperAdmins({
+            type: "security",
+            severity: "high",
+            title: "Multiple Failed Logins",
+            message:
+              `${user.email} (${user.role}) reached ` +
+              `${failedAttempts} failed login attempts.`,
+          });
+        } catch (notificationError) {
+          console.error(
+            "SUPERADMIN LOGIN SECURITY NOTIFICATION ERROR:",
+            notificationError.message,
+          );
+        }
       }
 
       return res.status(401).json({
@@ -360,14 +389,37 @@ export const login = async (req, res) => {
         user_agent: getUserAgent(req),
       });
 
-      await sendCompanySecurityNotification({
-        company_id: user.company_id,
-        exclude_user_id: user.id,
-        type: "security",
-        severity: "critical",
-        title: "Inactive Account Attempt",
-        message: `${user.email} attempted login.`,
-      });
+      try {
+        await sendCompanySecurityNotification({
+          company_id: user.company_id,
+          exclude_user_id: user.id,
+          type: "security",
+          severity: "critical",
+          title: "Inactive Account Attempt",
+          message: `${user.email} attempted login.`,
+        });
+      } catch (notificationError) {
+        console.error(
+          "COMPANY INACTIVE LOGIN NOTIFICATION ERROR:",
+          notificationError.message,
+        );
+      }
+
+      try {
+        await notifySuperAdmins({
+          type: "security",
+          severity: "critical",
+          title: "Inactive Account Login Attempt",
+          message:
+            `${user.email} (${user.role}) attempted to log in ` +
+            "using an inactive account.",
+        });
+      } catch (notificationError) {
+        console.error(
+          "SUPERADMIN INACTIVE LOGIN NOTIFICATION ERROR:",
+          notificationError.message,
+        );
+      }
 
       return res.status(403).json({
         message: "Account is inactive",
@@ -392,17 +444,16 @@ export const login = async (req, res) => {
     }
 
     /*
-     * New flow:
-     * Company is active but Company Admin is inactive.
-     * Block Accountant and Sales User.
+     * Accountant and Sales User can continue when at least
+     * one active Company Admin exists in their company.
      */
     if (
-      (user.role === "accountant" || user.role === "sales_user") &&
+      ["accountant", "sales_user"].includes(user.role) &&
       user.company_id &&
-      user.company_admin_status !== "active"
+      Number(user.has_active_company_admin) !== 1
     ) {
       return res.status(403).json({
-        message: "Company Admin account is inactive",
+        message: "No active Company Admin is available for this company",
       });
     }
 
@@ -929,6 +980,39 @@ export const registerCompany = async (req, res) => {
     });
 
     await connection.commit();
+
+    // Notify SuperAdmins only after company registration is committed.
+    try {
+      await notifySuperAdmins({
+        type: "company",
+        severity: "medium",
+        title: "New Company Registered",
+        message:
+          `${normalizedCompanyName} registered through the login page ` +
+          `with company ID ${companyId}.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "COMPANY REGISTRATION NOTIFICATION ERROR:",
+        notificationError.message,
+      );
+    }
+
+    try {
+      await notifySuperAdmins({
+        type: "user",
+        severity: "medium",
+        title: "New Company Admin Registered",
+        message:
+          `${normalizedAdminName} (${normalizedAdminEmail}) registered ` +
+          `as Company Admin for ${normalizedCompanyName}.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "COMPANY ADMIN REGISTRATION NOTIFICATION ERROR:",
+        notificationError.message,
+      );
+    }
 
     const kycToken = jwt.sign(
       {

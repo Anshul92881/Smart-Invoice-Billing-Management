@@ -20,7 +20,7 @@ import {
   downloadMyPaymentReceipt,
   buySubscriptionPlan,
   deletePlan,
-  downloadSubscriptionInvoice,
+  downloadSubscriptionInvoice,activatePlan,
 } from "../controllers/subscriptionController.js";
 
 import authMiddleware, {
@@ -77,6 +77,7 @@ router.get("/plans", authorizeRoles("superadmin"), getPlans);
 router.post("/plans", authorizeRoles("superadmin"), createPlan);
 router.put("/plans/:id", authorizeRoles("superadmin"), updatePlan);
 router.delete("/plans/:id", authorizeRoles("superadmin"), deletePlan);
+router.patch("/plans/:id/activate", authorizeRoles("superadmin"), activatePlan);
 
 /* SUPERADMIN - PAYMENTS */
 router.get(

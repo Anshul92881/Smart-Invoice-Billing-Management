@@ -126,13 +126,13 @@ export const assignDefaultFreeSubscription = async (connection, companyId) => {
 
   if (
     !Number.isInteger(durationValue) ||
-    durationValue <= 0 ||
+    durationValue < 0 ||
     !["day", "month", "year"].includes(durationUnit)
   ) {
     throw new Error("Default Free Plan duration is invalid.");
   }
 
-  if (!Number.isInteger(maxBranches) || maxBranches <= 0) {
+  if (!Number.isInteger(maxBranches) || maxBranches < 0) {
     throw new Error("Default Free Plan branch limit is invalid.");
   }
 
@@ -677,15 +677,11 @@ export const uploadCompanyKycDocuments = async (req, res) => {
 export const getAllKycRequests = async (req, res) => {
   try {
     const { status = "all" } = req.query;
-
     const params = [];
-
-    let whereClause = `
-      WHERE c.kyc_status IS NOT NULL
-    `;
+    let whereClause = "WHERE c.kyc_status IS NOT NULL";
 
     if (status !== "all") {
-      whereClause += " AND c.kyc_status = ? ";
+      whereClause += " AND c.kyc_status = ?";
       params.push(status);
     }
 
@@ -700,21 +696,29 @@ export const getAllKycRequests = async (req, res) => {
         c.kyc_attempts,
         c.kyc_rejection_reason,
         c.created_at,
-        u.name AS admin_name,
-        u.email AS admin_email,
-        COUNT(d.id) AS document_count
+        (
+          SELECT u.name
+          FROM tbl_users u
+          WHERE u.company_id = c.id
+            AND u.role = 'company_admin'
+          ORDER BY u.id ASC
+          LIMIT 1
+        ) AS admin_name,
+        (
+          SELECT u.email
+          FROM tbl_users u
+          WHERE u.company_id = c.id
+            AND u.role = 'company_admin'
+          ORDER BY u.id ASC
+          LIMIT 1
+        ) AS admin_email,
+        (
+          SELECT COUNT(*)
+          FROM tbl_company_kyc_documents d
+          WHERE d.company_id = c.id
+        ) AS document_count
       FROM tbl_companies c
-
-      LEFT JOIN tbl_users u
-        ON u.company_id = c.id
-        AND u.role = 'company_admin'
-
-      LEFT JOIN tbl_company_kyc_documents d
-        ON d.company_id = c.id
-
       ${whereClause}
-
-      GROUP BY c.id, u.id
       ORDER BY c.id DESC
       `,
       params,

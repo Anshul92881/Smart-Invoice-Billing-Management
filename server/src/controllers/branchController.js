@@ -107,7 +107,6 @@ const validateBranchPayload = ({
 };
 
 const getBranchLimit = async (companyId) => {
-  // 1. Check company-specific limit assigned by SuperAdmin
   const [companyRows] = await db.query(
     `
     SELECT branch_limit
@@ -119,39 +118,27 @@ const getBranchLimit = async (companyId) => {
   );
 
   if (!companyRows.length) {
-    return 2;
+    throw new Error("Company not found");
   }
 
-  const companyBranchLimit = companyRows[0].branch_limit;
-
-  // SuperAdmin ne manually limit assign ki hai
-  if (
-    companyBranchLimit !== null &&
-    companyBranchLimit !== undefined &&
-    Number(companyBranchLimit) > 0
-  ) {
-    return Number(companyBranchLimit);
-  }
-
-  // 2. Company self-registered hai:
-  // subscription/trial plan check karo
   const [subscriptionRows] = await db.query(
     `
     SELECT sp.max_branches
     FROM tbl_company_subscriptions cs
-    JOIN tbl_subscription_plans sp
-      ON cs.plan_id = sp.id
+    JOIN tbl_subscription_plans sp ON sp.id = cs.plan_id
     WHERE cs.company_id = ?
-    AND cs.status IN ('active', 'trial')
+      AND cs.status IN ('active', 'trial')
     ORDER BY cs.id DESC
     LIMIT 1
     `,
     [companyId],
   );
 
-  const planBranchLimit = Number(subscriptionRows[0]?.max_branches || 0);
+  const savedLimit = Number(companyRows[0].branch_limit || 0);
+  const planLimit = Number(subscriptionRows[0]?.max_branches || 0);
 
-  return Math.max(2, planBranchLimit);
+  // HQ already exists. Zero additional branches means HQ alone.
+  return Math.max(1, savedLimit, planLimit);
 };
 
 const getActiveBranchCount = async (companyId) => {
@@ -243,9 +230,9 @@ export const createBranch = async (req, res) => {
     const maxBranches = await getBranchLimit(companyId);
     const currentBranches = await getActiveBranchCount(companyId);
 
-    if (branchStatus === "active" && currentBranches >= maxBranches) {
+    if (currentBranches >= maxBranches) {
       return res.status(403).json({
-        message: `Branch limit reached. Your plan allows only ${maxBranches} active branch(es).`,
+        message: "Branch limit reached for your subscription.",
       });
     }
 
@@ -451,6 +438,8 @@ export const getBranchById = async (req, res) => {
 };
 
 export const updateBranch = async (req, res) => {
+  let connection;
+
   try {
     const companyId = getCompanyId(req);
     const { id } = req.params;
@@ -461,6 +450,12 @@ export const updateBranch = async (req, res) => {
 
     if (!isPositiveInteger(id)) {
       return res.status(400).json({ message: "Valid branch id is required" });
+    }
+
+    const validationError = validateBranchPayload(req.body);
+
+    if (validationError) {
+      return res.status(400).json({ message: validationError });
     }
 
     const {
@@ -477,49 +472,125 @@ export const updateBranch = async (req, res) => {
       status,
     } = req.body;
 
-    const validationError = validateBranchPayload(req.body);
-
-    if (validationError) {
-      return res.status(400).json({ message: validationError });
-    }
-
     const branchName = normalizeText(branch_name);
     const branchCode = normalizeUpper(branch_code);
     const branchEmail = normalizeEmail(email) || null;
-    const branchPhone = normalizeText(phone) || null;
+    const branchPhone = normalizeNullable(phone);
     const gstNumber = normalizeUpper(gst_number) || null;
+    const branchAddress = normalizeNullable(address);
+    const branchCity = normalizeNullable(city);
+    const branchState = normalizeNullable(state);
+    const branchCountry = normalizeText(country) || "India";
+    const branchZipCode = normalizeNullable(zip_code);
     const branchStatus = normalizeText(status).toLowerCase() || "active";
 
-    const [branchRows] = await db.query(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    // Lock company first so company and HQ edits use the same lock order.
+    const [companyRows] = await connection.query(
+      `
+      SELECT id
+      FROM tbl_companies
+      WHERE id = ?
+      LIMIT 1
+      FOR UPDATE
+      `,
+      [companyId],
+    );
+
+    if (!companyRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Company not found" });
+    }
+
+    const [branchRows] = await connection.query(
       `
       SELECT id, status, is_main
       FROM tbl_company_branches
       WHERE id = ? AND company_id = ?
       LIMIT 1
+      FOR UPDATE
       `,
       [id, companyId],
     );
 
-    if (branchRows.length === 0) {
+    if (!branchRows.length) {
+      await connection.rollback();
       return res.status(404).json({ message: "Branch not found" });
     }
 
-    if (branchRows[0].is_main && branchStatus !== "active") {
+    const isHeadOffice = Number(branchRows[0].is_main) === 1;
+
+    if (isHeadOffice && branchStatus !== "active") {
+      await connection.rollback();
       return res.status(400).json({
         message: "Main HQ branch cannot be deactivated",
       });
     }
 
-    const isDuplicateCode = await checkBranchCodeDuplicate({
-      companyId,
-      branchCode,
-      excludeBranchId: id,
-    });
+    const [duplicateCodes] = await connection.query(
+      `
+      SELECT id
+      FROM tbl_company_branches
+      WHERE company_id = ?
+        AND branch_code = ?
+        AND id != ?
+      LIMIT 1
+      `,
+      [companyId, branchCode, id],
+    );
 
-    if (isDuplicateCode) {
+    if (duplicateCodes.length) {
+      await connection.rollback();
       return res.status(400).json({
         message: "Branch code already exists",
       });
+    }
+
+    if (isHeadOffice) {
+      if (!branchEmail) {
+        await connection.rollback();
+        return res.status(400).json({
+          message: "Head Office email is required",
+        });
+      }
+
+      // Company names require at least 3 characters.
+      if (branchName.length < 3) {
+        await connection.rollback();
+        return res.status(400).json({
+          message: "Company name must contain at least 3 characters",
+        });
+      }
+
+      const [duplicateCompanies] = await connection.query(
+        `
+        SELECT id, name, email
+        FROM tbl_companies
+        WHERE id != ?
+          AND (
+            LOWER(name) = ?
+            OR LOWER(email) = ?
+          )
+        LIMIT 1
+        `,
+        [companyId, branchName.toLowerCase(), branchEmail],
+      );
+
+      if (duplicateCompanies.length) {
+        await connection.rollback();
+
+        const duplicateName =
+          duplicateCompanies[0].name?.toLowerCase() ===
+          branchName.toLowerCase();
+
+        return res.status(400).json({
+          message: duplicateName
+            ? "Company name already exists"
+            : "Company email already exists",
+        });
+      }
     }
 
     if (branchRows[0].status !== "active" && branchStatus === "active") {
@@ -527,13 +598,14 @@ export const updateBranch = async (req, res) => {
       const currentBranches = await getActiveBranchCount(companyId);
 
       if (currentBranches >= maxBranches) {
+        await connection.rollback();
         return res.status(403).json({
           message: `Branch limit reached. Your plan allows only ${maxBranches} active branch(es).`,
         });
       }
     }
 
-    const [result] = await db.query(
+    await connection.query(
       `
       UPDATE tbl_company_branches
       SET
@@ -556,22 +628,47 @@ export const updateBranch = async (req, res) => {
         branchEmail,
         branchPhone,
         gstNumber,
-        normalizeNullable(address),
-        normalizeNullable(city),
-        normalizeNullable(state),
-        normalizeText(country) || "India",
-        normalizeNullable(zip_code),
+        branchAddress,
+        branchCity,
+        branchState,
+        branchCountry,
+        branchZipCode,
         branchStatus,
         id,
         companyId,
       ],
     );
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Branch not found" });
+    if (isHeadOffice) {
+      await connection.query(
+        `
+        UPDATE tbl_companies
+        SET
+          name = ?,
+          email = ?,
+          phone = ?,
+          address = ?,
+          city = ?,
+          state = ?,
+          country = ?,
+          zip_code = ?
+        WHERE id = ?
+        `,
+        [
+          branchName,
+          branchEmail,
+          branchPhone,
+          branchAddress,
+          branchCity,
+          branchState,
+          branchCountry,
+          branchZipCode,
+          companyId,
+        ],
+      );
     }
 
-    const [updatedBranchRows] = await db.query(
+    const [updatedBranchRows] = await connection.query(
       `
       SELECT *
       FROM tbl_company_branches
@@ -581,27 +678,45 @@ export const updateBranch = async (req, res) => {
       [id, companyId],
     );
 
-    await createAuditLog({
-      company_id: companyId,
-      user_id: req.user.id,
-      role: req.user.role,
-      action: "UPDATE",
-      module_name: "Branch",
-      record_id: id,
-      description: `Branch ${branchName} updated`,
-      ip_address: req.ip,
-      user_agent: getUserAgent(req),
-    });
+    await connection.commit();
+
+    try {
+      await createAuditLog({
+        company_id: companyId,
+        user_id: req.user.id,
+        role: req.user.role,
+        action: "UPDATE",
+        module_name: "Branch",
+        record_id: id,
+        description: `Branch ${branchName} updated`,
+        ip_address: req.ip,
+        user_agent: getUserAgent(req),
+      });
+    } catch (auditError) {
+      console.error("UPDATE BRANCH AUDIT ERROR:", auditError);
+    }
 
     return res.json({
       message: "Branch updated successfully",
       branch: updatedBranchRows[0],
     });
   } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("UPDATE BRANCH ROLLBACK ERROR:", rollbackError);
+      }
+    }
+
+    console.error("UPDATE BRANCH ERROR:", error);
+
     return res.status(500).json({
       message: "Update branch error",
       error: error.message,
     });
+  } finally {
+    if (connection) connection.release();
   }
 };
 

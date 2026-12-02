@@ -17,7 +17,9 @@ const formatAmount = (amount) => Number(amount || 0).toFixed(2);
 
 const normalizeText = (value) => {
   if (value === undefined || value === null) return "";
-  return String(value).replace(/<[^>]*>?/gm, "").trim();
+  return String(value)
+    .replace(/<[^>]*>?/gm, "")
+    .trim();
 };
 
 const isPositiveInteger = (value) => {
@@ -251,39 +253,46 @@ export const createPayment = async (req, res) => {
     });
 
     const branchPrefix = invoice.branch_name ? `${invoice.branch_name}: ` : "";
+
     const invoiceLabel = invoice.invoice_number || invoice_id;
 
-    if (status === "paid") {
-      await notifyBusinessUsers({
-        company_id,
-        actor_id: req.user.id,
-        type: "invoice",
-        severity: "medium",
-        title: "Invoice Paid",
-        message: `${branchPrefix}${invoiceLabel} paid.`,
-        module_name: "Payment",
-        record_id: paymentResult.insertId,
-      });
-    }
-
-    if (status === "partial") {
-      await notifyBusinessUsers({
-        company_id,
-        actor_id: req.user.id,
-        type: "invoice",
-        severity: "medium",
-        title: "Invoice Partially Paid",
-        message: `${branchPrefix}${invoiceLabel} partially paid.`,
-        module_name: "Payment",
-        record_id: paymentResult.insertId,
-      });
-    }
-
+    // Complete the payment transaction first.
     await connection.commit();
 
     emitDashboardUpdate({
       company_id,
     });
+
+    // Notification failure must not affect the completed payment.
+    try {
+      if (status === "paid") {
+        await notifyBusinessUsers({
+          company_id,
+          actor_id: req.user.id,
+          type: "invoice",
+          severity: "medium",
+          title: "Invoice Paid",
+          message: `${branchPrefix}${invoiceLabel} paid.`,
+          module_name: "Payment",
+          record_id: paymentResult.insertId,
+        });
+      }
+
+      if (status === "partial") {
+        await notifyBusinessUsers({
+          company_id,
+          actor_id: req.user.id,
+          type: "invoice",
+          severity: "medium",
+          title: "Invoice Partially Paid",
+          message: `${branchPrefix}${invoiceLabel} partially paid.`,
+          module_name: "Payment",
+          record_id: paymentResult.insertId,
+        });
+      }
+    } catch (notificationError) {
+      console.error("PAYMENT NOTIFICATION ERROR:", notificationError.message);
+    }
 
     return res.status(201).json({
       message: "Payment recorded successfully",

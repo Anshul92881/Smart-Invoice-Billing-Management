@@ -1718,15 +1718,24 @@ export const convertQuotationToInvoice = async (req, res) => {
       user_agent: getUserAgent(req),
     });
 
-    await notifyBusinessUsers({
-      company_id: companyId,
-      type: "quotation",
-      severity: "medium",
-      title: "Quotation Converted",
-      message: `${quotation.quotation_number} converted to invoice.`,
-    });
-
+    // Complete quotation conversion and stock updates first.
     await connection.commit();
+
+    // Notification failure must not affect the completed conversion.
+    try {
+      await notifyBusinessUsers({
+        company_id: companyId,
+        type: "quotation",
+        severity: "medium",
+        title: "Quotation Converted",
+        message: `${quotation.quotation_number} converted to invoice.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "QUOTATION CONVERT NOTIFICATION ERROR:",
+        notificationError.message,
+      );
+    }
 
     let savedPdf = null;
 

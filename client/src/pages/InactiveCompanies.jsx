@@ -430,7 +430,7 @@ function ActivityBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold shadow-sm ${
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium shadow-sm ${
         styles[value] ||
         "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
       }`}
@@ -444,7 +444,7 @@ function CompanyStatusBadge({ status }) {
   const isActive = status === "active";
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold capitalize shadow-sm ${
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium capitalize shadow-sm ${
         isActive
           ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"

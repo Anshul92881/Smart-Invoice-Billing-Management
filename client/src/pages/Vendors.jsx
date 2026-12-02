@@ -669,7 +669,7 @@ function VendorTable({
                     <button
                       type="button"
                       onClick={() => onDelete(vendor)}
-                      className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition ${
+                      className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition ${
                         String(vendor.status || "active")
                           .trim()
                           .toLowerCase() === "inactive"
@@ -1168,7 +1168,7 @@ function StatusBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-sm font-semibold ${
+      className={`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-sm font-medium ${
         styles[value] || "border-slate-200 bg-slate-100 text-slate-600"
       }`}
     >

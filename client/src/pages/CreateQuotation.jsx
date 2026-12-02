@@ -2691,6 +2691,7 @@ function CreateQuotation({ modalMode = false, onClose, onCreated }) {
                     <div className="min-w-0">
                       <Input
                         label="HSN/SAC"
+                        readOnly
                         name="hsn_sac_code"
                         value={item.hsn_sac_code}
                         onChange={(e) => handleItemChange(index, e)}
@@ -2768,55 +2769,67 @@ function CreateQuotation({ modalMode = false, onClose, onCreated }) {
           </div>
 
           <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-              Quotation Summary
-            </h2>
+  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+    Quotation Summary
+  </h2>
 
-            <div className="mt-4 space-y-3">
-              <TotalRow label="Subtotal" value={subtotal} />
-              <TotalRow label="Tax" value={taxAmount} />
+  <div className="mt-4 space-y-3">
+    <TotalRow label="Subtotal" value={subtotal} />
+    <TotalRow label="Tax" value={taxAmount} />
 
-              <Field icon={<IndianRupee size={16} />} label="Discount">
-                <input
-                  type="number"
-                  name="discount_amount"
-                  value={formData.discount_amount}
-                  onChange={handleFormChange}
-                  className="input"
-                />
-              </Field>
+    <div className="flex items-center justify-between gap-3">
+      <label
+        htmlFor="quotation-discount"
+        className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300"
+      >
+        <IndianRupee size={16} />
+        Discount
+      </label>
 
-              <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-slate-900 dark:text-white">
-                    Total
-                  </span>
-                  <span className="text-xl font-bold text-blue-700 dark:text-blue-300">
-                    ₹ {Number(total || 0).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            </div>
+      <div className="w-30 shrink-0">
+        <input
+          id="quotation-discount"
+          type="number"
+          name="discount_amount"
+          value={formData.discount_amount}
+          onChange={handleFormChange}
+          className="input text-right"
+        />
+      </div>
+    </div>
 
-            <button
-              type="submit"
-              disabled={saving || submissionComplete || loadingQuotation}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Save size={17} />
-              {saving
-                ? isEditMode
-                  ? "Updating..."
-                  : "Saving..."
-                : submissionComplete
-                  ? isEditMode
-                    ? "Updated"
-                    : "Saved"
-                  : isEditMode
-                    ? "Update Quotation"
-                    : "Save Quotation"}
-            </button>
-          </div>
+    <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-base font-semibold text-slate-900 dark:text-white">
+          Total
+        </span>
+        <span className="text-right text-xl font-bold text-blue-700 dark:text-blue-300">
+          ₹ {Number(total || 0).toFixed(2)}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <button
+    type="submit"
+    disabled={saving || submissionComplete || loadingQuotation}
+    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    <Save size={17} />
+    {saving
+      ? isEditMode
+        ? "Updating..."
+        : "Saving..."
+      : submissionComplete
+        ? isEditMode
+          ? "Updated"
+          : "Saved"
+        : isEditMode
+          ? "Update Quotation"
+          : "Save Quotation"}
+  </button>
+</div>
+
         </div>
       </form>
 

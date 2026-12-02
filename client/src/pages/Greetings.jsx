@@ -108,7 +108,7 @@ function StatusBadge({ status }) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold ${
+      className={`inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium ${
         STATUS_STYLES[status] || STATUS_STYLES.draft
       }`}
     >
@@ -770,10 +770,10 @@ function Greetings() {
                       </td>
                       <td className="p-4">
                         <div className="flex items-center gap-3 text-sm">
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="font-medium text-emerald-600 dark:text-emerald-400">
                             {greeting.sent_count || 0} sent
                           </span>
-                          <span className="font-semibold text-red-600 dark:text-red-400">
+                          <span className="font-medium text-red-600 dark:text-red-400">
                             {greeting.failed_count || 0} failed
                           </span>
                         </div>

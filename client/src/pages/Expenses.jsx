@@ -1267,7 +1267,7 @@ function ExpenseTable({
               </td>
 
               <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-300">
-                <p className="font-semibold text-slate-900 dark:text-white">
+                <p className="font-medium text-slate-900 dark:text-white">
                   {expense.vendor_name || "Direct Company Expense"}
                 </p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -1275,10 +1275,10 @@ function ExpenseTable({
                 </p>
               </td>
 
-              <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
+              <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-900 dark:text-white">
                 {expense.category || "-"}
               </td>
-              <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-red-600 dark:text-red-400">
+              <td className="whitespace-nowrap px-4 py-3.5 font-medium text-red-600 dark:text-red-400">
                 ₹ {Number(expense.amount || 0).toFixed(2)}
               </td>
               <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-300">

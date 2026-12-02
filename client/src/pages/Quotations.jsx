@@ -411,7 +411,7 @@ function Quotations() {
 
 function QuotationTable({ quotations, canManageQuotation, onCancel }) {
   return (
-    <div className="w-full max-w-full overflow-x-auto">
+    <div className="w-full max-w-full">
       <table className="w-full min-w-[900px] text-left text-sm">
         <thead className="bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
           <tr>
@@ -441,7 +441,7 @@ function QuotationTable({ quotations, canManageQuotation, onCancel }) {
               key={q.id}
               className="border-t border-slate-100 transition hover:bg-blue-50/30 dark:border-slate-800 dark:hover:bg-slate-800/40"
             >
-              <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-900 dark:text-white">
+              <td className="whitespace-nowrap px-3 py-3 font-medium text-slate-900 dark:text-white">
                 {q.quotation_number || "-"}
               </td>
               <td className="whitespace-nowrap px-3 py-3 text-slate-600 dark:text-slate-300">
@@ -452,7 +452,7 @@ function QuotationTable({ quotations, canManageQuotation, onCancel }) {
 
               {/* Customer */}
               <td className="whitespace-nowrap px-3 py-3">
-                <p className="font-semibold text-slate-800 dark:text-slate-100">
+                <p className="font-medium text-slate-900 dark:text-slate-100">
                   {q.customer_name || q.company_name || "-"}
                 </p>
 
@@ -468,7 +468,7 @@ function QuotationTable({ quotations, canManageQuotation, onCancel }) {
               <td className="whitespace-nowrap px-3 py-3 text-slate-600 dark:text-slate-300">
                 {formatDate(q.expiry_date)}
               </td>
-              <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-slate-900 dark:text-white">
+              <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-slate-900 dark:text-white">
                 ₹ {Number(q.total_amount || 0).toFixed(2)}
               </td>
               <td className="whitespace-nowrap px-3 py-3">
@@ -604,7 +604,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+      className={`rounded-full px-2.5 py-1 text-md font-medium capitalize ${
         styles[status] ||
         "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
       }`}

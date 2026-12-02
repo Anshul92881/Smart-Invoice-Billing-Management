@@ -766,6 +766,7 @@ function SubscriptionList({
     </div>
   );
 }
+
 function PlanDetail({ icon, title, value, subtitle }) {
   return (
     <div className="flex items-center gap-3 px-5 py-5">
@@ -1090,14 +1091,22 @@ function PlansModalContent({
               </div>
 
               {freePlan ? (
-                <button
-                  type="button"
-                  disabled
-                  className="mt-3 inline-flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
-                >
-                  <Crown size={14} />
-                  Default Free Plan
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-3 inline-flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  >
+                    <Crown size={14} />
+                    Default Free Plan
+                  </button>
+
+                  {Number(plan.is_default) === 1 && !subscription && (
+                    <p className="mt-2 text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
+                      Default plan will be assigned after KYC approval.
+                    </p>
+                  )}
+                </>
               ) : (
                 <button
                   type="button"
@@ -1160,7 +1169,10 @@ function InvoiceTable({
                 "Status",
                 "Action",
               ].map((column) => (
-                <th key={column} className="p-4 text-left text-sm font-semibold">
+                <th
+                  key={column}
+                  className="p-4 text-left text-sm font-semibold"
+                >
                   {column}
                 </th>
               ))}
@@ -1175,7 +1187,7 @@ function InvoiceTable({
                   key={invoice.id}
                   className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  <td className="p-4 font-semibold text-slate-900 dark:text-white">
+                  <td className="p-4 font-medium text-slate-900 dark:text-white">
                     {invoice.invoice_number || "-"}
                   </td>
                   <td className="p-4 text-slate-600 dark:text-slate-300">
@@ -1184,7 +1196,7 @@ function InvoiceTable({
                   <td className="p-4 text-slate-600 dark:text-slate-300">
                     {formatDate(invoice.due_date)}
                   </td>
-                  <td className="p-4 font-semibold text-slate-900 dark:text-white">
+                  <td className="p-4 font-medium text-slate-900 dark:text-white">
                     ₹ {formatAmount(invoice.amount)}
                   </td>
                   <td className="p-4">
@@ -1269,7 +1281,10 @@ function PaymentTable({
                 "Status",
                 "Receipt",
               ].map((column) => (
-                <th key={column} className="p-4 text-left text-sm font-semibold">
+                <th
+                  key={column}
+                  className="p-4 text-left text-sm font-semibold"
+                >
                   {column}
                 </th>
               ))}
@@ -1287,7 +1302,7 @@ function PaymentTable({
                   <td className="p-4 text-slate-600 dark:text-slate-300">
                     {formatDate(payment.payment_date)}
                   </td>
-                  <td className="p-4 font-semibold text-slate-900 dark:text-white">
+                  <td className="p-4 font-medium text-slate-900 dark:text-white">
                     ₹ {formatAmount(payment.amount)}
                   </td>
                   <td className="p-4 capitalize text-slate-600 dark:text-slate-300">
@@ -1616,7 +1631,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold capitalize shadow-sm ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-medium capitalize shadow-sm ${
         styles[value] || styles.inactive
       }`}
     >

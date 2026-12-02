@@ -1,6 +1,9 @@
 import db from "../config/db.js";
 import { createAuditLog } from "../utils/auditLogger.js";
-import { notifyCompanyAdmins } from "../utils/notificationLoggers.js";
+import {
+  notifyCompanyAdmins,
+  notifySuperAdmins,
+} from "../utils/notificationLoggers.js";
 import PDFDocument from "pdfkit";
 
 const toNumber = (value, fallback = 0) => {
@@ -616,8 +619,10 @@ export const getPlans = async (req, res) => {
       FROM tbl_subscription_plans
 
       WHERE status = 'active'
-        AND plan_type = 'paid'
-        AND (${planCondition})
+  AND (
+    (plan_type = 'paid' AND (${planCondition}))
+    ${hasActiveSubscription ? "" : "OR (plan_type = 'free' AND is_default = 1)"}
+  )
 
       ORDER BY
         price ASC,
@@ -1354,7 +1359,6 @@ export const getCompanySubscriptions = async (req, res) => {
   }
 };
 
-
 // COMPANY SIDE: GET COMPLETE SUBSCRIPTION HISTORY
 export const getMyAllSubscriptions = async (req, res) => {
   try {
@@ -1956,6 +1960,22 @@ export const buySubscriptionPlan = async (req, res) => {
       console.error(
         "SUBSCRIPTION PURCHASE NOTIFICATION ERROR:",
         notificationError,
+      );
+    }
+
+    try {
+      await notifySuperAdmins({
+        type: "subscription",
+        severity: "medium",
+        title: "Subscription Plan Purchased",
+        message:
+          `${companyRows[0].name} purchased ${plan.plan_name} ` +
+          `for ₹${formatAmount(planPrice)}.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "SUPERADMIN SUBSCRIPTION PURCHASE NOTIFICATION ERROR:",
+        notificationError.message,
       );
     }
 
@@ -3138,7 +3158,6 @@ export const getMySubscription = async (req, res) => {
   }
 };
 
-
 // COMPANY SIDE: GET OWN SUBSCRIPTION INVOICES
 export const getMySubscriptionInvoices = async (req, res) => {
   try {
@@ -3277,29 +3296,32 @@ export const payMySubscriptionInvoice = async (req, res) => {
 
     const [invoiceRows] = await connection.query(
       `
-      SELECT
-        si.id,
-        si.subscription_id,
-        si.company_id,
-        si.invoice_number,
-        si.amount,
-        si.invoice_status,
-        cs.status AS subscription_status,
-        sp.plan_name,
-        sp.plan_type,
-        sp.duration_value,
-        sp.duration_unit,
-        sp.max_branches
-      FROM tbl_subscription_invoices si
-      JOIN tbl_company_subscriptions cs
-        ON cs.id = si.subscription_id
-      JOIN tbl_subscription_plans sp
-        ON sp.id = cs.plan_id
-      WHERE si.id = ?
-        AND si.company_id = ?
-      LIMIT 1
-      FOR UPDATE
-      `,
+  SELECT
+    si.id,
+    si.subscription_id,
+    si.company_id,
+    si.invoice_number,
+    si.amount,
+    si.invoice_status,
+    cs.status AS subscription_status,
+    c.name AS company_name,
+    sp.plan_name,
+    sp.plan_type,
+    sp.duration_value,
+    sp.duration_unit,
+    sp.max_branches
+  FROM tbl_subscription_invoices si
+  JOIN tbl_company_subscriptions cs
+    ON cs.id = si.subscription_id
+  JOIN tbl_companies c
+    ON c.id = si.company_id
+  JOIN tbl_subscription_plans sp
+    ON sp.id = cs.plan_id
+  WHERE si.id = ?
+    AND si.company_id = ?
+  LIMIT 1
+  FOR UPDATE
+  `,
       [invoiceId, companyId],
     );
 
@@ -3485,6 +3507,22 @@ export const payMySubscriptionInvoice = async (req, res) => {
       );
     }
 
+    try {
+      await notifySuperAdmins({
+        type: "subscription",
+        severity: "medium",
+        title: "Subscription Plan Purchased",
+        message:
+          `${invoice.company_name} purchased ${invoice.plan_name} ` +
+          `for ₹${formatAmount(invoice.amount)}.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "SUPERADMIN SUBSCRIPTION PAYMENT NOTIFICATION ERROR:",
+        notificationError.message,
+      );
+    }
+
     return res.status(200).json({
       message: "Subscription payment completed successfully",
 
@@ -3525,5 +3563,98 @@ export const payMySubscriptionInvoice = async (req, res) => {
     });
   } finally {
     connection.release();
+  }
+};
+
+export const activatePlan = async (req, res) => {
+  let connection;
+
+  try {
+    const planId = Number(req.params.id);
+
+    if (!Number.isInteger(planId) || planId <= 0) {
+      return res.status(400).json({ message: "Invalid plan ID" });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [plans] = await connection.query(
+      `
+      SELECT id, plan_name, plan_type, status
+      FROM tbl_subscription_plans
+      WHERE id = ?
+      LIMIT 1
+      FOR UPDATE
+      `,
+      [planId],
+    );
+
+    if (plans.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Plan not found" });
+    }
+
+    const plan = plans[0];
+
+    if (plan.status === "active") {
+      await connection.rollback();
+      return res.status(400).json({ message: "Plan is already active" });
+    }
+
+    if (plan.plan_type === "free") {
+      const [activeFreePlans] = await connection.query(
+        `
+        SELECT id
+        FROM tbl_subscription_plans
+        WHERE plan_type = 'free'
+          AND status = 'active'
+          AND id != ?
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [planId],
+      );
+
+      if (activeFreePlans.length > 0) {
+        await connection.rollback();
+        return res.status(400).json({
+          message: "Another Free Plan is already active",
+        });
+      }
+
+      await connection.query(
+        `
+        UPDATE tbl_subscription_plans
+        SET is_default = 0
+        WHERE is_default = 1
+          AND id != ?
+        `,
+        [planId],
+      );
+    }
+
+    await connection.query(
+      `
+      UPDATE tbl_subscription_plans
+      SET status = 'active',
+          is_default = ?
+      WHERE id = ?
+      `,
+      [plan.plan_type === "free" ? 1 : 0, planId],
+    );
+
+    await connection.commit();
+
+    return res.json({ message: "Plan activated successfully" });
+  } catch (error) {
+    if (connection) await connection.rollback();
+
+    return res.status(500).json({
+      message: "Failed to activate plan",
+      error: error.message,
+    });
+  } finally {
+    if (connection) connection.release();
   }
 };

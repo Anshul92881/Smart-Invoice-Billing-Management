@@ -2421,6 +2421,7 @@ function CreateInvoice({ modalMode = false, onClose, onCreated }) {
                       label="HSN/SAC"
                       name="hsn_sac_code"
                       value={item.hsn_sac_code}
+                      readOnly
                       onChange={(e) =>
                         handleItemChange(index, "hsn_sac_code", e.target.value)
                       }

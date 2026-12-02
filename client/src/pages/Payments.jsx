@@ -777,7 +777,7 @@ function PaymentTable({ payments, formatDate, formatPaymentMethod }) {
               key={payment.id}
               className="border-t border-slate-100 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
             >
-              <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
+              <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-900 dark:text-white">
                 {payment.invoice_number || "-"}
               </td>
               <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-300">

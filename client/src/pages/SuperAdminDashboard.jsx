@@ -1268,7 +1268,7 @@ function StatusBadge({ status }) {
   }
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold capitalize shadow-sm ${className}`}
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium capitalize shadow-sm ${className}`}
     >
       {status || "active"}
     </span>

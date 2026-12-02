@@ -446,17 +446,17 @@ function AuditTable({
                     <User size={15} />
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900 dark:text-white">
+                    <p className="font-medium text-slate-900 dark:text-white">
                       {log.user_name || "-"}
                     </p>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {log.user_email || ""}
                     </p>
                   </div>
                 </div>
               </td>
               <td className="whitespace-nowrap p-4">
-                <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   {formatLabel(log.role)}
                 </span>
               </td>
@@ -469,12 +469,12 @@ function AuditTable({
                   {log.company_name || "-"}
                 </div>
               </td>
-              <td className="whitespace-nowrap p-4 font-semibold text-slate-900 dark:text-white">
+              <td className="whitespace-nowrap p-4 font-medium text-slate-900 dark:text-white">
                 {formatLabel(log.module_name)}
               </td>
               <td className="whitespace-nowrap p-4">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm ${getActionClass(
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium shadow-sm ${getActionClass(
                     log.action,
                   )}`}
                 >
@@ -512,7 +512,7 @@ function AuditTable({
                 <button
                   type="button"
                   onClick={() => setViewLog(log)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
+                  className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 shadow-sm transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
                 >
                   <Eye size={14} />
                   View

@@ -156,14 +156,16 @@ export const markAllNotificationsRead = async (req, res) => {
     const params = [];
     let whereClause = "WHERE is_read = 0";
 
-    if (req.user.role !== "superadmin") {
-      whereClause += " AND company_id = ?";
-      params.push(req.user.company_id);
-    }
-
-    if (req.user.role !== "superadmin") {
+    if (req.user.role === "superadmin") {
+      // Mark only SuperAdmin notifications as read
       whereClause += " AND (user_id = ? OR user_id IS NULL)";
       params.push(req.user.id);
+    } else {
+      // Mark only the current company user's notifications as read
+      whereClause += " AND company_id = ?";
+      whereClause += " AND (user_id = ? OR user_id IS NULL)";
+
+      params.push(req.user.company_id, req.user.id);
     }
 
     await db.query(
@@ -175,7 +177,9 @@ export const markAllNotificationsRead = async (req, res) => {
       params,
     );
 
-    return res.json({ message: "All notifications marked as read" });
+    return res.json({
+      message: "All notifications marked as read",
+    });
   } catch (error) {
     return res.status(500).json({
       message: "Mark all notifications read error",

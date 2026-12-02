@@ -68,79 +68,176 @@ const getMainBranchId = async (company_id) => {
 
 // CREATE COMPANY ADMIN
 export const createAdmin = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
+
   try {
     const { name, email, password, company_id } = req.body;
-    const userEmail = normalizeEmail(email);
 
-    if (!name?.trim() || !userEmail || !password || !company_id) {
+    const adminName = String(name || "").trim();
+    const userEmail = normalizeEmail(email);
+    const companyId = Number(company_id);
+
+    if (
+      !adminName ||
+      !userEmail ||
+      !password ||
+      !Number.isInteger(companyId) ||
+      companyId <= 0
+    ) {
       return res.status(400).json({
         message: "Name, email, password and company are required",
       });
     }
 
-    const [company] = await db.query(
-      "SELECT id FROM tbl_companies WHERE id = ? LIMIT 1",
-      [company_id],
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    // Get and lock selected company
+    const [companyRows] = await connection.query(
+      `
+      SELECT id, name, status
+      FROM tbl_companies
+      WHERE id = ?
+      LIMIT 1
+      FOR UPDATE
+      `,
+      [companyId],
     );
 
-    if (company.length === 0) {
-      return res.status(404).json({ message: "Company not found" });
+    if (companyRows.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(404).json({
+        message: "Company not found",
+      });
     }
 
-    const mainBranchId = await getMainBranchId(company_id);
+    const company = companyRows[0];
 
-    if (!mainBranchId) {
+    // Admin cannot be assigned to an inactive or suspended company
+    if (!["active", "admin_not_assigned"].includes(company.status)) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(400).json({
+        message:
+          "Company Admin cannot be assigned to an inactive or suspended company",
+      });
+    }
+
+    // Find active Head Office branch
+    const [branchRows] = await connection.query(
+      `
+      SELECT id
+      FROM tbl_company_branches
+      WHERE company_id = ?
+        AND is_main = 1
+        AND status = 'active'
+      LIMIT 1
+      `,
+      [companyId],
+    );
+
+    if (branchRows.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
       return res.status(400).json({
         message: "Main HQ branch not found for this company",
       });
     }
 
-    const [existing] = await db.query(
-      "SELECT id FROM tbl_users WHERE email = ? LIMIT 1",
+    const mainBranchId = branchRows[0].id;
+
+    // Email must be unique
+    const [existingUsers] = await connection.query(
+      `
+      SELECT id
+      FROM tbl_users
+      WHERE email = ?
+      LIMIT 1
+      `,
       [userEmail],
     );
 
-    if (existing.length > 0) {
-      return res.status(400).json({ message: "Email already exists" });
+    if (existingUsers.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(400).json({
+        message: "Email already exists",
+      });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const [adminResult] = await db.query(
+    // Multiple Company Admins are allowed for an active company
+    const [adminResult] = await connection.query(
       `
       INSERT INTO tbl_users
-      (name, email, password, role, company_id, branch_id, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      `,
-      [
-        name.trim(),
-        userEmail,
-        hashedPassword,
-        "company_admin",
+      (
+        name,
+        email,
+        password,
+        role,
         company_id,
-        mainBranchId,
-        "active",
-      ],
+        branch_id,
+        status
+      )
+      VALUES (?, ?, ?, 'company_admin', ?, ?, 'active')
+      `,
+      [adminName, userEmail, hashedPassword, companyId, mainBranchId],
     );
 
-    await createAuditLog({
-      company_id,
-      user_id: req.user.id,
-      action: "CREATE",
-      module_name: "Company Admin",
-      record_id: adminResult.insertId,
-      description: `Company Admin ${name.trim()} created`,
-      ip_address: req.ip,
-    });
+    // First Admin assignment activates the company
+    await connection.query(
+      `
+      UPDATE tbl_companies
+      SET status = 'active'
+      WHERE id = ?
+        AND status = 'admin_not_assigned'
+      `,
+      [companyId],
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    try {
+      await createAuditLog({
+        company_id: companyId,
+        user_id: req.user.id,
+        action: "CREATE",
+        module_name: "Company Admin",
+        record_id: adminResult.insertId,
+        description: `Company Admin ${adminName} created for ${company.name}`,
+        ip_address: req.ip,
+      });
+    } catch (auditError) {
+      console.error("CREATE COMPANY ADMIN AUDIT ERROR:", auditError.message);
+    }
 
     return res.status(201).json({
       message: "Company Admin created successfully",
+      admin_id: adminResult.insertId,
+      company_status: "active",
     });
   } catch (error) {
+    if (transactionStarted && connection) {
+      await connection.rollback();
+    }
+
     return res.status(500).json({
       message: "Create admin error",
       error: error.message,
     });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 };
 
@@ -663,70 +760,138 @@ export const updateTeamUserStatus = async (req, res) => {
 
 // UPDATE COMPANY ADMIN
 export const updateAdmin = async (req, res) => {
+  let connection;
+  let transactionStarted = false;
+
   try {
     const { id } = req.params;
     const { name, email, password, company_id } = req.body;
+
+    const adminId = Number(id);
+    const companyId = Number(company_id);
+    const adminName = String(name || "").trim();
     const userEmail = normalizeEmail(email);
 
-    if (!name?.trim() || !userEmail || !company_id) {
+    if (
+      !Number.isInteger(adminId) ||
+      adminId <= 0 ||
+      !adminName ||
+      !userEmail ||
+      !Number.isInteger(companyId) ||
+      companyId <= 0
+    ) {
       return res.status(400).json({
         message: "Name, email and company are required",
       });
     }
 
-    const [adminRows] = await db.query(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    // Check and lock the Company Admin record
+    const [adminRows] = await connection.query(
       `
-      SELECT id, name, email, company_id
+      SELECT
+        id,
+        name,
+        email,
+        company_id
       FROM tbl_users
       WHERE id = ?
-      AND role = 'company_admin'
+        AND role = 'company_admin'
       LIMIT 1
+      FOR UPDATE
       `,
-      [id],
+      [adminId],
     );
 
     if (adminRows.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
       return res.status(404).json({
         message: "Company Admin not found",
       });
     }
 
-    const [companyRows] = await db.query(
+    // Check selected company
+    const [companyRows] = await connection.query(
       `
-      SELECT id, name
+      SELECT
+        id,
+        name,
+        status
       FROM tbl_companies
       WHERE id = ?
       LIMIT 1
+      FOR UPDATE
       `,
-      [company_id],
+      [companyId],
     );
 
     if (companyRows.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
       return res.status(404).json({
         message: "Company not found",
       });
     }
 
-    const mainBranchId = await getMainBranchId(company_id);
+    const company = companyRows[0];
 
-    if (!mainBranchId) {
+    // Admin can only be assigned to these company statuses
+    if (!["active", "admin_not_assigned"].includes(company.status)) {
+      await connection.rollback();
+      transactionStarted = false;
+
+      return res.status(400).json({
+        message:
+          "Company Admin cannot be assigned to an inactive or suspended company",
+      });
+    }
+
+    // Find the selected company's active Head Office branch
+    const [branchRows] = await connection.query(
+      `
+      SELECT id
+      FROM tbl_company_branches
+      WHERE company_id = ?
+        AND is_main = 1
+        AND status = 'active'
+      LIMIT 1
+      `,
+      [companyId],
+    );
+
+    if (branchRows.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
       return res.status(400).json({
         message: "Main HQ branch not found for this company",
       });
     }
 
-    const [emailRows] = await db.query(
+    const mainBranchId = branchRows[0].id;
+
+    // The same email cannot belong to another user
+    const [emailRows] = await connection.query(
       `
       SELECT id
       FROM tbl_users
       WHERE email = ?
-      AND id != ?
+        AND id != ?
       LIMIT 1
       `,
-      [userEmail, id],
+      [userEmail, adminId],
     );
 
     if (emailRows.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+
       return res.status(400).json({
         message: "Email already exists",
       });
@@ -735,7 +900,7 @@ export const updateAdmin = async (req, res) => {
     if (password) {
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      await db.query(
+      await connection.query(
         `
         UPDATE tbl_users
         SET
@@ -745,12 +910,19 @@ export const updateAdmin = async (req, res) => {
           company_id = ?,
           branch_id = ?
         WHERE id = ?
-        AND role = 'company_admin'
+          AND role = 'company_admin'
         `,
-        [name.trim(), userEmail, hashedPassword, company_id, mainBranchId, id],
+        [
+          adminName,
+          userEmail,
+          hashedPassword,
+          companyId,
+          mainBranchId,
+          adminId,
+        ],
       );
     } else {
-      await db.query(
+      await connection.query(
         `
         UPDATE tbl_users
         SET
@@ -759,30 +931,58 @@ export const updateAdmin = async (req, res) => {
           company_id = ?,
           branch_id = ?
         WHERE id = ?
-        AND role = 'company_admin'
+          AND role = 'company_admin'
         `,
-        [name.trim(), userEmail, company_id, mainBranchId, id],
+        [adminName, userEmail, companyId, mainBranchId, adminId],
       );
     }
 
-    await createAuditLog({
-      company_id,
-      user_id: req.user.id,
-      action: "UPDATE",
-      module_name: "Company Admin",
-      record_id: id,
-      description: `Company Admin ${name.trim()} updated for ${companyRows[0].name}`,
-      ip_address: req.ip,
-    });
+    // First admin assignment changes company status to active
+    await connection.query(
+      `
+      UPDATE tbl_companies
+      SET status = 'active'
+      WHERE id = ?
+        AND status = 'admin_not_assigned'
+      `,
+      [companyId],
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    // Audit failure should not undo the successful admin update
+    try {
+      await createAuditLog({
+        company_id: companyId,
+        user_id: req.user.id,
+        action: "UPDATE",
+        module_name: "Company Admin",
+        record_id: adminId,
+        description: `Company Admin ${adminName} updated for ${company.name}`,
+        ip_address: req.ip,
+      });
+    } catch (auditError) {
+      console.error("UPDATE COMPANY ADMIN AUDIT ERROR:", auditError.message);
+    }
 
     return res.json({
       message: "Company Admin updated successfully",
+      company_status: "active",
     });
   } catch (error) {
+    if (transactionStarted && connection) {
+      await connection.rollback();
+    }
+
     return res.status(500).json({
       message: "Update admin error",
       error: error.message,
     });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 };
 

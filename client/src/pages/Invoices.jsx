@@ -1382,7 +1382,7 @@ function Invoices({ modalMode = false, onClose, onCreated }) {
                   key={invoice.id}
                   className="border-t border-slate-100 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
                 >
-                  <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                  <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900 dark:text-white">
                     {invoice.invoice_number || "-"}
                   </td>
 
@@ -1391,7 +1391,7 @@ function Invoices({ modalMode = false, onClose, onCreated }) {
                   </td>
 
                   <td className="min-w-[130px] w-[160px] px-4 py-3 text-slate-600 dark:text-slate-300">
-                    <p className="whitespace-nowrap font-semibold text-slate-800 dark:text-slate-100">
+                    <p className="whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
                       {invoice.customer_name || invoice.company_name || "-"}
                     </p>
 
@@ -1406,7 +1406,7 @@ function Invoices({ modalMode = false, onClose, onCreated }) {
                     {formatDate(invoice.invoice_date)}
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                  <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900 dark:text-white">
                     ₹ {Number(invoice.total_amount || 0).toFixed(2)}
                   </td>
 

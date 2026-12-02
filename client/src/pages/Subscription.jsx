@@ -480,6 +480,16 @@ function Subscriptions() {
     }
   };
 
+  const activatePlan = async (id) => {
+    try {
+      await api.patch(`/subscriptions/plans/${id}/activate`);
+      toast.success("Plan activated successfully");
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to activate plan");
+    }
+  };
+
   const downloadInvoice = async (invoice) => {
     try {
       const res = await api.get(
@@ -828,20 +838,27 @@ function Subscriptions() {
 
               <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
                 <div className="mb-4 flex gap-2">
-                  {(plan.status || "active") !== "inactive" && (
+                  <button
+                    type="button"
+                    onClick={() => openEditPlan(plan)}
+                    className="flex-1 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70"
+                  >
+                    Edit
+                  </button>
+
+                  {(plan.status || "active") === "inactive" ? (
                     <button
                       type="button"
-                      onClick={() => openEditPlan(plan)}
-                      className="flex-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 px-3 py-2 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70"
+                      onClick={() => activatePlan(plan.id)}
+                      className="flex-1 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-300"
                     >
-                      Edit
+                      Activate
                     </button>
-                  )}
-                  {(plan.status || "active") !== "inactive" && (
+                  ) : (
                     <button
                       type="button"
                       onClick={() => deletePlan(plan.id)}
-                      className="flex-1 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/20 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                      className="flex-1 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/20 dark:text-rose-300"
                     >
                       Deactivate
                     </button>

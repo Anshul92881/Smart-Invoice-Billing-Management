@@ -191,23 +191,28 @@ const increaseAttempt = async (companyId, req = null) => {
       user_agent: req ? getUserAgent(req) : null,
     });
 
-    await notifySuperAdmins({
-      type: "security",
-      severity: "high",
-      title: "KYC Account Blocked",
-      message: "A company account was blocked after maximum KYC attempts.",
-    });
+    try {
+      await notifySuperAdmins({
+        type: "security",
+        severity: "high",
+        title: "KYC Account Blocked",
+        message:
+          `Company ID ${companyId} was blocked after ` +
+          "maximum KYC attempts.",
+      });
+    } catch (notificationError) {
+      console.error(
+        "KYC BLOCKED NOTIFICATION ERROR:",
+        notificationError.message,
+      );
+    }
   }
 
   return attempts;
 };
 
-const autoApproveCompany = async (
-  companyId,
-  req = null,
-) => {
-  const isManualKyc =
-    req?.user?.role === "superadmin";
+const autoApproveCompany = async (companyId, req = null) => {
+  const isManualKyc = req?.user?.role === "superadmin";
 
   const connection = await db.getConnection();
 
@@ -217,6 +222,7 @@ const autoApproveCompany = async (
     const [rows] = await connection.query(
       `
       SELECT
+        name,
         aadhaar_verified,
         pan_verified
       FROM tbl_companies
@@ -255,15 +261,12 @@ const autoApproveCompany = async (
       [companyId],
     );
 
-    const totalDocs = Number(
-      docRows[0]?.total_docs || 0,
-    );
+    const totalDocs = Number(docRows[0]?.total_docs || 0);
 
     if (totalDocs < 2) {
       await connection.rollback();
       return false;
     }
-
 
     await connection.query(
       `
@@ -278,16 +281,11 @@ const autoApproveCompany = async (
       WHERE id = ?
       `,
       [
-        isManualKyc
-          ? "manual_verified"
-          : "approved",
-        isManualKyc
-          ? req.user.id
-          : null,
+        isManualKyc ? "manual_verified" : "approved",
+        isManualKyc ? req.user.id : null,
         companyId,
       ],
     );
-
 
     await connection.query(
       `
@@ -299,10 +297,7 @@ const autoApproveCompany = async (
       [companyId],
     );
 
-    await assignDefaultFreeSubscription(
-      connection,
-      companyId,
-    );
+    await assignDefaultFreeSubscription(connection, companyId);
 
     await connection.commit();
 
@@ -310,15 +305,9 @@ const autoApproveCompany = async (
 
     if (admin?.email) {
       try {
-        await sendKycApprovedEmail(
-          admin.email,
-          admin.name,
-        );
+        await sendKycApprovedEmail(admin.email, admin.name);
       } catch (emailError) {
-        console.error(
-          "KYC approved email error:",
-          emailError,
-        );
+        console.error("KYC approved email error:", emailError);
       }
     }
 
@@ -326,24 +315,33 @@ const autoApproveCompany = async (
       await createAuditLog({
         company_id: companyId,
         user_id: req?.user?.id || null,
-        role:
-          req?.user?.role || "company_admin",
-        action: isManualKyc
-          ? "KYC_MANUAL_APPROVED"
-          : "KYC_AUTO_APPROVED",
+        role: req?.user?.role || "company_admin",
+        action: isManualKyc ? "KYC_MANUAL_APPROVED" : "KYC_AUTO_APPROVED",
         module_name: "KYC",
         description: isManualKyc
           ? "Company manually approved by SuperAdmin and Default Free Plan assigned"
           : "Company automatically approved and Default Free Plan assigned",
         ip_address: req?.ip || null,
-        user_agent: req
-          ? getUserAgent(req)
-          : null,
+        user_agent: req ? getUserAgent(req) : null,
       });
     } catch (auditError) {
+      console.error("KYC approval audit log error:", auditError);
+    }
+
+    // Notify SuperAdmins only after KYC approval is committed.
+    try {
+      await notifySuperAdmins({
+        type: "company",
+        severity: "medium",
+        title: isManualKyc ? "KYC Manually Verified" : "KYC Approved",
+        message: isManualKyc
+          ? `${company.name} was manually verified by SuperAdmin.`
+          : `${company.name} completed KYC verification successfully.`,
+      });
+    } catch (notificationError) {
       console.error(
-        "KYC approval audit log error:",
-        auditError,
+        "KYC APPROVAL NOTIFICATION ERROR:",
+        notificationError.message,
       );
     }
 

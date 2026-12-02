@@ -397,7 +397,7 @@ function CompanyKyc() {
                           <User size={15} />
                         </div>
                         <div className="min-w-0 [overflow-wrap:anywhere]">
-                          <p className="font-semibold text-slate-900 dark:text-white">
+                          <p className="font-medium text-slate-900 dark:text-white">
                             {item.admin_name || "-"}
                           </p>
                           <p className="text-sm font-normal text-slate-500 dark:text-slate-400">
@@ -410,12 +410,12 @@ function CompanyKyc() {
                       <StatusBadge status={item.kyc_status} />
                     </td>
                     <td className="px-3 py-3">
-                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-sm font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         {item.kyc_attempts || 0}
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-sm font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         {item.document_count || 0}
                       </span>
                     </td>
@@ -423,7 +423,7 @@ function CompanyKyc() {
                       <button
                         type="button"
                         onClick={() => fetchDetails(item.company_id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950"
                       >
                         <Eye size={14} />
                         View
@@ -1000,7 +1000,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-sm font-semibold capitalize shadow-sm ${
+      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-sm font-medium capitalize shadow-sm ${
         map[value] ||
         "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
       }`}
@@ -1009,6 +1009,7 @@ function StatusBadge({ status }) {
     </span>
   );
 }
+
 function formatLabel(value) {
   if (!value) return "-";
   return String(value)

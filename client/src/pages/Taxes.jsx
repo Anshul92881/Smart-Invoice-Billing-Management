@@ -831,7 +831,7 @@ function TaxTable({
                 className="border-t border-slate-100 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
               >
                 <td className="p-4">
-                  <p className="font-semibold text-slate-900 dark:text-white">
+                  <p className="font-medium text-slate-900 dark:text-white">
                     {tax.tax_name || "-"}
                   </p>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -844,7 +844,7 @@ function TaxTable({
                 <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-300">
                   {tax.hsn_sac_code || "-"}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
+                <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-900 dark:text-white">
                   {Number(tax.tax_percentage || 0)}%
                 </td>
                 <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-300">
@@ -869,7 +869,7 @@ function TaxTable({
                     />
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-blue-600 dark:text-blue-400">
+                <td className="whitespace-nowrap px-4 py-3.5 font-medium text-blue-600 dark:text-blue-400">
                   ₹ {taxAmount.toFixed(2)}
                 </td>
                 <td className="p-4">
@@ -1477,7 +1477,7 @@ function ViewField({ label, value, full = false }) {
 function StatusBadge({ active }) {
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold ${
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium ${
         active
           ? "border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-red-100 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
@@ -1490,7 +1490,7 @@ function StatusBadge({ active }) {
 function StatusPill({ text, className }) {
   return (
     <span
-      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold ${className}`}
+      className={`inline-flex rounded-full border px-2.5 py-1 text-sm font-medium ${className}`}
     >
       {text}
     </span>
